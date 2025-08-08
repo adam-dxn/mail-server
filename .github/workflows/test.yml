@@ -1,0 +1,40 @@
+name: Run Unit Tests
+
+on: [push, pull_request]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsqlite3-dev git
+
+      - name: Build Unity
+        run: |
+          git clone --branch v2.5.2 https://github.com/ThrowTheSwitch/Unity.git
+          cd Unity/src
+          echo '#ifndef UNITY_CONFIG_H
+          #define UNITY_CONFIG_H
+          #include <stdio.h>
+          #define UNITY_OUTPUT_CHAR(a) putchar(a)
+          #define UNITY_INCLUDE_CONFIG_H
+          #endif' > unity_config.h
+
+          gcc -Wall -Wextra -fPIC -c unity.c -o unity.o
+          ar rcs libunity.a unity.o
+
+          mkdir -p ../../lib
+          cp libunity.a ../../lib/
+
+      - name: Build tests
+        run: |
+          make test
+
+      - name: Run tests
+        run: |
+          ./unit_tests || (echo "Tests failed!" && exit 1)
